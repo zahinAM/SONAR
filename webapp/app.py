@@ -12,6 +12,7 @@ Run from the repo root:
 Environment variables (all optional):
     SONAR_RESULTS_DIR   default: results
     SONAR_DATA_DIR      default: data   (expects metadata.csv + images/)
+    SONAR_HISTORY_DIR   default: history  (saved analyses, kept out of git)
     SONAR_PORT          default: 5050
 
 Still images only: like the rest of this phase, there is no live/video mode.
@@ -25,6 +26,8 @@ import platform
 import sys
 import tempfile
 import time
+import uuid
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -34,6 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 RESULTS_DIR = (REPO_ROOT / os.environ.get("SONAR_RESULTS_DIR", "results")).resolve()
 DATA_DIR = (REPO_ROOT / os.environ.get("SONAR_DATA_DIR", "data")).resolve()
+HISTORY_DIR = (REPO_ROOT / os.environ.get("SONAR_HISTORY_DIR", "history")).resolve()
 ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
 
 app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path="/static")
@@ -149,6 +153,7 @@ def status():
         "images_dir_present": (DATA_DIR / "images").exists(),
         "n_models": len(discover_models()),
         "n_runs": len(collect_runs()),
+        "n_history": len(list(HISTORY_DIR.glob("*.json"))) if HISTORY_DIR.exists() else 0,
         "python": sys.version.split()[0],
         "platform": f"{platform.system()} {platform.machine()}",
         "packages": {
@@ -172,6 +177,8 @@ def predict():
     except ValueError:
         threshold = 0.6
     files = request.files.getlist("images")
+    save = request.form.get("save", "1") == "1"
+    crops = request.form.getlist("crop")  # one JSON box (or "") per image, optional
     if not model_id:
         return jsonify({"error": "Pick a model first."}), 400
     if not files:
@@ -183,7 +190,7 @@ def predict():
 
     out = []
     with tempfile.TemporaryDirectory() as tmp:
-        for f in files:
+        for i, f in enumerate(files):
             name = Path(f.filename or "image.png").name
             if Path(name).suffix.lower() not in ALLOWED_EXT:
                 out.append({"filename": name, "error": "Unsupported file type"})
@@ -198,14 +205,23 @@ def predict():
                 continue
             ms = (time.perf_counter() - t0) * 1000
             ranked = sorted(pred.probs.items(), key=lambda kv: kv[1], reverse=True)
-            out.append({
+            result = {
                 "filename": name,
                 "organ": pred.organ,
                 "confidence": pred.confidence,
                 "uncertain": pred.confidence < threshold,
                 "ranked": [{"label": k, "p": v} for k, v in ranked],
                 "ms": round(ms, 1),
-            })
+            }
+            if save:
+                crop = None
+                if i < len(crops) and crops[i]:
+                    try:
+                        crop = json.loads(crops[i])
+                    except ValueError:
+                        crop = None
+                result["history_id"] = _save_history(path, result, model_id, threshold, crop)
+            out.append(result)
     return jsonify({"model": model_id, "threshold": threshold, "predictions": out})
 
 
@@ -240,6 +256,127 @@ def files(relpath: str):
     if not path.is_file() or path.suffix.lower() not in ALLOWED_EXT:
         abort(404)
     return send_file(path)
+
+
+# --------------------------------------------------------------------------- history
+def _history_paths(hid: str) -> tuple[Path, Path]:
+    if not hid or not all(c.isalnum() or c in "-_" for c in hid):
+        abort(404)
+    return HISTORY_DIR / f"{hid}.json", HISTORY_DIR / f"{hid}.jpg"
+
+
+def _save_history(image_path: Path, result: dict, model_id: str,
+                  threshold: float, crop: dict | None) -> str | None:
+    """Store a 640px JPEG copy + the prediction. Never fatal for /api/predict."""
+    import cv2
+
+    try:
+        HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+        hid = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+        img = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
+        if img is None:
+            return None
+        h, w = img.shape[:2]
+        scale = min(1.0, 640 / max(h, w))
+        if scale < 1.0:
+            img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+        json_path, jpg_path = _history_paths(hid)
+        cv2.imwrite(str(jpg_path), img, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        model = next((m for m in discover_models() if m["id"] == model_id), {})
+        record = {
+            "id": hid,
+            "created": datetime.now().isoformat(timespec="seconds"),
+            "filename": result["filename"],
+            "organ": result["organ"],
+            "confidence": result["confidence"],
+            "threshold": threshold,
+            "ranked": result["ranked"][:10],
+            "ms": result["ms"],
+            "model_id": model_id,
+            "model_run": model.get("run_name"),
+            "classes": model.get("classes", []),
+            "crop": crop,
+            "image_size": [w, h],
+            "review": {"label": None, "note": "", "reviewed_at": None},
+        }
+        json_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        return hid
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _load_history() -> list[dict]:
+    records = []
+    if not HISTORY_DIR.exists():
+        return records
+    for p in HISTORY_DIR.glob("*.json"):
+        r = _read_json(p)
+        if r:
+            r["uncertain"] = r["confidence"] < r.get("threshold", 0.6)
+            records.append(r)
+    records.sort(key=lambda r: r["created"], reverse=True)
+    return records
+
+
+@app.get("/api/history")
+def history_list():
+    return jsonify(_load_history())
+
+
+@app.get("/api/history/<hid>/image")
+def history_image(hid: str):
+    _, jpg = _history_paths(hid)
+    if not jpg.exists():
+        abort(404)
+    return send_file(jpg)
+
+
+@app.patch("/api/history/<hid>")
+def history_update(hid: str):
+    json_path, _ = _history_paths(hid)
+    record = _read_json(json_path)
+    if record is None:
+        abort(404)
+    body = request.get_json(silent=True) or {}
+    review = record.setdefault("review", {})
+    if "label" in body:
+        review["label"] = body["label"] or None
+    if "note" in body:
+        review["note"] = str(body["note"])[:4000]
+    review["reviewed_at"] = datetime.now().isoformat(timespec="seconds")
+    json_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return jsonify(record)
+
+
+@app.delete("/api/history/<hid>")
+def history_delete(hid: str):
+    json_path, jpg = _history_paths(hid)
+    if not json_path.exists():
+        abort(404)
+    json_path.unlink()
+    jpg.unlink(missing_ok=True)
+    return jsonify({"deleted": hid})
+
+
+@app.get("/api/history.csv")
+def history_csv():
+    import csv
+    import io
+
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["id", "created", "filename", "predicted_organ", "confidence", "needs_review",
+                "clinician_label", "agrees", "note", "model"])
+    for r in _load_history():
+        label = (r.get("review") or {}).get("label")
+        w.writerow([r["id"], r["created"], r["filename"], r["organ"], f"{r['confidence']:.4f}",
+                    "yes" if r["uncertain"] else "no", label or "",
+                    "" if not label else ("yes" if label == r["organ"] else "no"),
+                    (r.get("review") or {}).get("note", ""), r.get("model_run", "")])
+    return app.response_class(
+        buf.getvalue(), mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=sonar_history.csv"},
+    )
 
 
 @app.get("/api/dataset")

@@ -5,6 +5,7 @@ __pycache__/
 # Anchored to the repo root so bd_usbench/data/ (the Python package) stays tracked.
 /results/
 /data/
+/history/
 /data_synthetic/
 /artifacts/
 *.egg-info/

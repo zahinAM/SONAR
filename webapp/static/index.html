@@ -26,6 +26,9 @@
       <a href="#analyze" data-page="analyze">
         <svg viewBox="0 0 24 24"><path d="M3 12h3l3-8 4 16 3-8h5"/></svg>Analyze
       </a>
+      <a href="#history" data-page="history">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>History<span class="nav-count" id="histCount"></span>
+      </a>
       <a href="#results" data-page="results">
         <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Results
       </a>
@@ -61,6 +64,9 @@
             <span>Uncertain below <b id="thrVal">0.60</b></span>
             <input type="range" id="threshold" min="0.3" max="0.95" step="0.05" value="0.6">
           </label>
+          <label class="toggle" title="Keep a copy of each analysis on the History page">
+            <input type="checkbox" id="saveHistory" checked><span class="track-t"><i></i></span>Save to history
+          </label>
         </div>
       </header>
 
@@ -83,13 +89,32 @@
           </label>
 
           <div id="viewer" class="viewer hidden">
-            <div class="viewer-stage">
-              <img id="viewerImg" alt="Selected ultrasound image">
-              <div class="viewer-name" id="viewerName"></div>
+            <div class="viewer-stage" id="stage">
+              <img id="viewerImg" alt="Selected ultrasound image" draggable="false">
+              <div class="crop-box hidden" id="cropBox"><span></span></div>
+              <div class="viewer-name"><span id="viewerName"></span><span class="tag hidden" id="cropTag">Cropped</span></div>
+              <div class="viewer-tools" role="toolbar" aria-label="Image view">
+                <button class="tool" id="zOut" title="Zoom out (−)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/></svg></button>
+                <span class="zlabel num" id="zLabel">100%</span>
+                <button class="tool" id="zIn" title="Zoom in (+)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-4-4"/></svg></button>
+                <button class="tool" id="zFit" title="Fit to screen (0)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+                <span class="tool-sep"></span>
+                <button class="tool" id="cropBtn" title="Crop out machine text (C)"><svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></button>
+              </div>
+              <div class="zoom-hint" id="zoomHint">Scroll to zoom · drag to pan · double-click to fit</div>
+            </div>
+            <div class="crop-bar hidden" id="cropBar">
+              <span><b>Crop mode.</b> Drag a box around the scan to cut out the machine's text and labels.</span>
+              <div class="crop-actions">
+                <button class="btn ghost sm" id="cropCancel">Cancel</button>
+                <button class="btn ghost sm" id="cropAll" disabled>Apply to all images</button>
+                <button class="btn sm" id="cropApply" disabled>Crop &amp; re-analyze</button>
+              </div>
             </div>
             <div class="viewer-controls">
               <label>Brightness <input type="range" id="vBright" min="50" max="180" value="100"></label>
               <label>Contrast <input type="range" id="vContrast" min="50" max="200" value="100"></label>
+              <button class="btn ghost sm" id="undoCrop" hidden>Undo crop</button>
               <button class="btn ghost sm" id="vReset">Reset view</button>
               <button class="btn ghost sm" id="addMore">+ Add images</button>
             </div>
@@ -125,6 +150,34 @@
       </div>
     </section>
 
+    <!-- ============================== HISTORY ============================== -->
+    <section class="page" id="page-history">
+      <header class="page-head">
+        <div>
+          <h1>History</h1>
+          <p class="lede">Every image you've analyzed, saved on this laptop. Open one to confirm or correct the organ, add a note, or print a report.</p>
+        </div>
+        <div class="toolbar">
+          <a class="btn ghost sm" href="/api/history.csv" download>Export CSV</a>
+        </div>
+      </header>
+      <div class="filters" id="histFilters">
+        <div class="search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" id="histSearch" placeholder="Search filename, organ or note…">
+        </div>
+        <select id="histOrgan"><option value="">All organs</option></select>
+        <div class="seg" id="histStatus">
+          <button data-s="" class="on">All</button>
+          <button data-s="review">Needs review</button>
+          <button data-s="reviewed">Reviewed</button>
+          <button data-s="disagree">Corrected</button>
+        </div>
+      </div>
+      <div id="histStats" class="hist-stats"></div>
+      <div id="historyBody"></div>
+    </section>
+
     <!-- ============================== RESULTS ============================== -->
     <section class="page" id="page-results">
       <header class="page-head">
@@ -158,6 +211,27 @@
       <div id="setupBody"></div>
     </section>
   </main>
+</div>
+
+<!-- History detail drawer -->
+<div class="drawer-wrap hidden" id="drawerWrap">
+  <div class="drawer-bg" data-close></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Analysis details"></aside>
+</div>
+
+<!-- Printable report -->
+<div class="modal-wrap hidden" id="reportWrap">
+  <div class="drawer-bg" data-close></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Report">
+    <div class="modal-bar no-print">
+      <h3>Report preview</h3>
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost sm" data-close>Close</button>
+        <button class="btn sm" id="printReport">Print / Save as PDF</button>
+      </div>
+    </div>
+    <div id="report" class="report"></div>
+  </div>
 </div>
 
 <div id="toast" class="toast"></div>

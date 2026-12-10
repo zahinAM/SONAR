@@ -13,10 +13,13 @@ every model run, and health-check the dataset, all on your own laptop.
 
 | Page | What it does |
 |---|---|
-| **Analyze** | Upload one image or a batch. Each gets an organ prediction, a confidence ring, the top-5 candidates and a "needs review" flag under an adjustable threshold. There are brightness/contrast controls for viewing, and you can export a CSV. |
+| **Analyze** | Upload one image or a batch. Each gets an organ prediction, a confidence ring, the top-5 candidates and a "needs review" flag under an adjustable threshold. You can **zoom and pan**, use a **crop tool** to cut out the machine's on-screen text (on one image or the whole batch), and print a **PDF report**. |
+| **History** | Every analysis is saved on your laptop. A clinician can confirm or correct the organ and add notes. You can filter by organ or review status, see how often reviewers agree with the model, and export to CSV. |
 | **Results** | Leaderboard of all evaluated runs (Tracks A/B/C), per-organ F1, confusion matrix, calibration and the most common mix-ups. |
 | **Dataset** | Images per organ by split, patient-leakage and missing-file checks, organs with too few training images, and a sample gallery. |
 | **Setup** | What's installed and present, and the next steps. |
+
+**Shortcuts on Analyze:** `+` / `−` zoom, `0` fit, `C` crop, `←` / `→` next image, `Esc` close.
 
 **Run it:** on a Mac, double-click `Start SONAR.command`. Anywhere else:
 
@@ -27,10 +30,11 @@ python -m webapp.app    # then open http://127.0.0.1:5050
 ```
 
 It needs an exported model in `results/<run>/export/` and the dataset in `data/`
-(both kept out of git). See [webapp/README.md](webapp/README.md).
+(both kept out of git). Saved analyses go to `history/`, which also stays out of git. See [webapp/README.md](webapp/README.md).
 
 _Screenshots use synthetic test images and a tiny test model, so the scores shown are meaningless._
 
+<p><img src="docs/screenshots/history.png" width="49%"> <img src="docs/screenshots/report.png" width="49%"></p>
 <p><img src="docs/screenshots/results.png" width="49%"> <img src="docs/screenshots/dataset.png" width="49%"></p>
 
 Research tool for still images only, and not a medical device.
