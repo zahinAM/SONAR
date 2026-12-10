@@ -154,7 +154,7 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .ring .arc { stroke-linecap: round; transition: stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1); }
 .ring-label { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
 .ring-label .pct { font-family: var(--mono); font-size: 22px; font-weight: 650; }
-.ring-label small { display: block; color: var(--muted); font-size: 10.5px; margin-top: -4px; text-transform: uppercase; letter-spacing: .08em; }
+.ring-label small { display: block; color: var(--muted); font-size: 9.5px; margin-top: -4px; text-transform: uppercase; letter-spacing: .04em; }
 .verdict-text .eyebrow { font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
 .organ { font-size: 30px; font-weight: 700; text-transform: capitalize; letter-spacing: -0.02em; line-height: 1.15; margin: 2px 0 8px; }
 .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
@@ -408,3 +408,8 @@ pre .copy:hover { color: var(--text); }
   .modal { position: static; transform: none; width: auto; max-height: none; overflow: visible; border: 0; background: #fff; }
   .report { margin: 0; padding: 0; }
 }
+
+.demo-banner { margin: -10px 0 22px; padding: 10px 14px; border-radius: 10px; font-size: 12.5px; background: rgba(129,140,248,.12); border: 1px solid rgba(129,140,248,.35); color: #c7cbff; }
+.demo-banner b { color: #e0e2ff; }
+.demo-banner code { background: rgba(0,0,0,.25); }
+@media print { .demo-banner { display: none !important; } }

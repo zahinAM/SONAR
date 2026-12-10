@@ -153,6 +153,7 @@ def status():
         "images_dir_present": (DATA_DIR / "images").exists(),
         "n_models": len(discover_models()),
         "n_runs": len(collect_runs()),
+        "demo": os.environ.get("SONAR_DEMO") == "1",
         "n_history": len(list(HISTORY_DIR.glob("*.json"))) if HISTORY_DIR.exists() else 0,
         "python": sys.version.split()[0],
         "platform": f"{platform.system()} {platform.machine()}",

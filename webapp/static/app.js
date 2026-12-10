@@ -49,6 +49,7 @@ async function loadStatus() {
   $("#ssData").textContent = s.data_present ? "Dataset found" : "Dataset not added";
   $("#dataDirLabel").textContent = s.data_dir + "/";
   $("#histCount").textContent = s.n_history || "";
+  $("#demoBanner").classList.toggle("hidden", !s.demo);
 
   const sel = $("#modelSelect");
   sel.innerHTML = state.models.length
@@ -293,7 +294,7 @@ function renderSelected(resetView = true) {
   if (!crop.mode && vimg.dataset.src !== it.url) { vimg.src = it.url; vimg.dataset.src = it.url; }
   $("#viewerName").textContent = it.file.name;
   $("#cropTag").classList.toggle("hidden", !it.crop);
-  $("#undoCrop").hidden = !it.crop;
+  $("#undoCrop").classList.toggle("hidden", !it.crop);
 
   if (it.error) {
     card.innerHTML = `<div class="result-placeholder"><p style="color:var(--bad)">Couldn't analyze this image.</p><p class="muted">${esc(it.error)}</p></div>`;

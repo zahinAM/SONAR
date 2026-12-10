@@ -29,7 +29,9 @@ pip install -r requirements-local.txt -r webapp/requirements.txt && pip install 
 python -m webapp.app    # then open http://127.0.0.1:5050
 ```
 
-It needs an exported model in `results/<run>/export/` and the dataset in `data/`
+**Try it without the real data:** double-click `Start SONAR Demo.command` (after running `Start SONAR.command` once). It builds a tiny practice model on synthetic shapes in about a minute and opens SONAR with a "Demo mode" banner. It's for trying the features only, and the scores mean nothing.
+
+For real use it needs an exported model in `results/<run>/export/` and the dataset in `data/`
 (both kept out of git). Saved analyses go to `history/`, which also stays out of git. See [webapp/README.md](webapp/README.md).
 
 _Screenshots use synthetic test images and a tiny test model, so the scores shown are meaningless._

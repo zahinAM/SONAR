@@ -48,6 +48,9 @@
   </aside>
 
   <main class="main">
+    <div class="demo-banner hidden" id="demoBanner">
+      <b>Demo mode</b> · A tiny practice model trained on synthetic shapes (circle = liver, square = kidney…), <u>not real ultrasound</u>. Its scores mean nothing. Start <code>Start SONAR.command</code> instead for your real data.
+    </div>
     <!-- ============================== ANALYZE ============================== -->
     <section class="page" id="page-analyze">
       <header class="page-head">
@@ -114,7 +117,7 @@
             <div class="viewer-controls">
               <label>Brightness <input type="range" id="vBright" min="50" max="180" value="100"></label>
               <label>Contrast <input type="range" id="vContrast" min="50" max="200" value="100"></label>
-              <button class="btn ghost sm" id="undoCrop" hidden>Undo crop</button>
+              <button class="btn ghost sm hidden" id="undoCrop">Undo crop</button>
               <button class="btn ghost sm" id="vReset">Reset view</button>
               <button class="btn ghost sm" id="addMore">+ Add images</button>
             </div>
