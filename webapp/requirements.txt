@@ -1,0 +1,2 @@
+# Extra packages for the SONAR web app (on top of requirements-local.txt)
+flask>=3.0

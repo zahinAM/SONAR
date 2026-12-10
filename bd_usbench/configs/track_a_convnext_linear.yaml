@@ -1,0 +1,41 @@
+# Track A: ConvNeXt-Tiny linear probe (frozen features)
+run_name: track_a_convnext_linear
+seed: 42
+device: auto
+
+data:
+  metadata_csv: data/metadata.csv
+  image_dir: data/images
+  classes_json: artifacts/classes.json
+  min_train_images: 5    # collapse classes with fewer train images into "other"
+  domain: all
+  image_size: 224
+  crop_box: null
+  hflip: false
+  num_workers: 2
+
+model:
+  backbone: convnext_tiny
+  pretrained: true
+  mode: linear_probe
+  checkpoint_path: null
+
+train:
+  epochs: 40
+  batch_size: 32
+  lr_head: 1.0e-3
+  lr_backbone: 1.0e-5
+  weight_decay: 0.01
+  early_stopping_patience: 8
+  amp: true
+  class_weighted_loss: true
+
+eval:
+  batch_size: 32
+  checkpoint: null
+
+export:
+  format: torchscript
+
+output:
+  dir: results

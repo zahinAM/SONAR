@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SONAR · Ultrasound Organ Recognition</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='26' r='3' fill='%232dd4bf'/%3E%3Cpath d='M8 20a11 11 0 0 1 16 0M4 15a17 17 0 0 1 24 0' stroke='%232dd4bf' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="25" r="3"/>
+        <path d="M9.5 19.5a9 9 0 0 1 13 0"/>
+        <path d="M5 14.5a15.5 15.5 0 0 1 22 0"/>
+      </svg>
+      <div>
+        <div class="brand-name">SONAR</div>
+        <div class="brand-sub">BD-USBench</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <a href="#analyze" data-page="analyze">
+        <svg viewBox="0 0 24 24"><path d="M3 12h3l3-8 4 16 3-8h5"/></svg>Analyze
+      </a>
+      <a href="#results" data-page="results">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Results
+      </a>
+      <a href="#dataset" data-page="dataset">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dataset
+      </a>
+      <a href="#setup" data-page="setup">
+        <svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Setup
+      </a>
+    </nav>
+
+    <div class="side-status" id="sideStatus">
+      <div class="ss-row"><span class="dot" id="dotModel"></span><span id="ssModel">Checking models…</span></div>
+      <div class="ss-row"><span class="dot" id="dotData"></span><span id="ssData">Checking data…</span></div>
+    </div>
+    <p class="side-note">Research tool for still images. Not a medical device — every result needs a clinician's review.</p>
+  </aside>
+
+  <main class="main">
+    <!-- ============================== ANALYZE ============================== -->
+    <section class="page" id="page-analyze">
+      <header class="page-head">
+        <div>
+          <h1>Analyze images</h1>
+          <p class="lede">Drop B-mode ultrasound stills to see which organ the model thinks each one shows.</p>
+        </div>
+        <div class="toolbar">
+          <label class="field">
+            <span>Model</span>
+            <select id="modelSelect"></select>
+          </label>
+          <label class="field slider-field">
+            <span>Uncertain below <b id="thrVal">0.60</b></span>
+            <input type="range" id="threshold" min="0.3" max="0.95" step="0.05" value="0.6">
+          </label>
+        </div>
+      </header>
+
+      <div id="noModel" class="empty hidden">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <h2>No trained model yet</h2>
+        <p>Analysis needs an exported Track A model in <code>results/&lt;run&gt;/export/</code>. Train one on Kaggle with the real dataset, then copy its <code>results</code> folder into this project.</p>
+        <a class="btn" href="#setup">See setup steps</a>
+      </div>
+
+      <div id="analyzeArea" class="analyze-grid">
+        <div class="col-left">
+          <label id="dropzone" class="dropzone">
+            <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff" multiple hidden>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 31V13m0 0-7 7m7-7 7 7"/><path d="M8 31v5a4 4 0 0 0 4 4h24a4 4 0 0 0 4-4v-5"/></svg>
+            <strong>Drop ultrasound images here</strong>
+            <span>or click to browse · PNG, JPG, BMP, TIFF · one image or a whole batch</span>
+          </label>
+
+          <div id="viewer" class="viewer hidden">
+            <div class="viewer-stage">
+              <img id="viewerImg" alt="Selected ultrasound image">
+              <div class="viewer-name" id="viewerName"></div>
+            </div>
+            <div class="viewer-controls">
+              <label>Brightness <input type="range" id="vBright" min="50" max="180" value="100"></label>
+              <label>Contrast <input type="range" id="vContrast" min="50" max="200" value="100"></label>
+              <button class="btn ghost sm" id="vReset">Reset view</button>
+              <button class="btn ghost sm" id="addMore">+ Add images</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-right">
+          <div id="resultCard" class="card result-card">
+            <div class="result-placeholder">
+              <div class="pulse"></div>
+              <p>Your prediction will appear here.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="batch" class="card batch hidden">
+        <div class="batch-head">
+          <div>
+            <h3>Batch</h3>
+            <p class="muted" id="batchSummary"></p>
+          </div>
+          <div class="batch-actions">
+            <div class="seg" id="batchFilter">
+              <button data-f="all" class="on">All</button>
+              <button data-f="uncertain">Needs review</button>
+            </div>
+            <button class="btn ghost sm" id="exportCsv">Export CSV</button>
+            <button class="btn ghost sm" id="clearBatch">Clear</button>
+          </div>
+        </div>
+        <div class="batch-strip" id="batchStrip"></div>
+      </div>
+    </section>
+
+    <!-- ============================== RESULTS ============================== -->
+    <section class="page" id="page-results">
+      <header class="page-head">
+        <div>
+          <h1>Results</h1>
+          <p class="lede">Every evaluated run, ranked by macro-F1. Track A = trained classifiers, B = zero-shot VLMs, C = LoRA-tuned VLM.</p>
+        </div>
+      </header>
+      <div id="resultsBody"></div>
+    </section>
+
+    <!-- ============================== DATASET ============================== -->
+    <section class="page" id="page-dataset">
+      <header class="page-head">
+        <div>
+          <h1>Dataset</h1>
+          <p class="lede">Health check of <code id="dataDirLabel">data/</code>: class balance, patient-level splits and missing files.</p>
+        </div>
+      </header>
+      <div id="datasetBody"></div>
+    </section>
+
+    <!-- ============================== SETUP ============================== -->
+    <section class="page" id="page-setup">
+      <header class="page-head">
+        <div>
+          <h1>Setup</h1>
+          <p class="lede">What's ready on this laptop, and what to do next.</p>
+        </div>
+      </header>
+      <div id="setupBody"></div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
